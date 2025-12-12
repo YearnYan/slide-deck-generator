@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>教师Slide Deck生成器</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap"
+        rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pptxgenjs/3.12.0/pptxgen.bundle.js"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- 头部 -->
+        <header class="header">
+            <button class="api-settings-btn" id="apiSettingsBtn">
+                ⛙️ API设置
+            </button>
+            <div class="logo">
+                <span class="logo-icon">🎓</span>
+                <h1>教师Slide Deck生成器</h1>
+            </div>
+            <p class="tagline">AI驱动的知识讲解幻灯片生成平台</p>
+        </header>
+
+        <!-- API设置模态框 -->
+        <div class="modal-overlay" id="apiModal" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>⛙️ AI做图 API 设置</h3>
+                    <button class="modal-close" id="closeApiModal">✕</button>
+                </div>
+                <div class="modal-body">
+                    <p class="modal-hint">输入您的专属AI做图API Key，保存后即可使用</p>
+                    <div class="form-group">
+                        <label class="form-label">API Key</label>
+                        <input type="password" id="customApiKey" class="form-input" placeholder="输入您的AI做图API Key...">
+                    </div>
+                    <div class="modal-actions">
+                        <button class="modal-btn secondary" id="clearApiKey">清除</button>
+                        <button class="modal-btn primary" id="saveApiKey">保存</button>
+                    </div>
+                    <p class="api-status" id="apiStatus"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主内容区 -->
+        <main class="main-content">
+            <!-- 左侧输入面板 -->
+            <section class="input-panel">
+                <div class="panel-header">
+                    <h2>📝 创建您的Slide Deck</h2>
+                </div>
+
+                <!-- 老师形象上传 -->
+                <div class="form-group">
+                    <label class="form-label">
+                        <span class="label-icon">👨‍🏫</span>
+                        老师形象图片
+                    </label>
+                    <div class="upload-area" id="teacherUploadArea">
+                        <input type="file" id="teacherImageInput" accept="image/*" hidden>
+                        <div class="upload-placeholder" id="uploadPlaceholder">
+                            <span class="upload-icon">📷</span>
+                            <p>点击或拖拽上传老师形象图片</p>
+                            <span class="upload-hint">支持 JPG, PNG, WEBP 格式</span>
+                        </div>
+                        <div class="upload-preview" id="uploadPreview" style="display: none;">
+                            <img id="teacherPreviewImg" src="" alt="老师形象">
+                            <button class="remove-btn" id="removeImageBtn">✕</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 文字内容 -->
+                <div class="form-group">
+                    <label class="form-label">
+                        <span class="label-icon">📄</span>
+                        讲解内容文本（选填，上传 内容库 后可不填）
+                    </label>
+                    <textarea id="textContent" class="form-textarea"
+                        placeholder="请输入您想要转换成Slide的知识内容...&#10;&#10;例如：&#10;今天我们来学习心理学的基础知识。心理学是研究人类心理现象和行为规律的科学..."
+                        rows="8"></textarea>
+                </div>
+
+                <!-- 内容库上传 -->
+                <div class="form-group">
+                    <label class="form-label">
+                        <span class="label-icon">📚</span>
+                        内容库（选填）
+                        <span class="optional-hint">支持PDF、Word文件</span>
+                    </label>
+                    <div class="content-library-upload" id="contentLibraryArea">
+                        <input type="file" id="contentLibraryInput" accept=".pdf,.doc,.docx" hidden>
+                        <div class="library-upload-placeholder" id="libraryPlaceholder">
+                            <span class="upload-icon">📁</span>
+                            <p>点击上传内容库文件（PDF/Word）</p>
+                            <span class="upload-hint">上传后可在提示词中指定章节，如"生成第一章第一节"</span>
+                        </div>
+                        <div class="library-upload-preview" id="libraryPreview" style="display: none;">
+                            <span class="file-icon">📄</span>
+                            <span class="file-name" id="libraryFileName"></span>
+                            <span class="file-status" id="libraryStatus">已解析</span>
+                            <button class="remove-btn small" id="removeLibraryBtn">✕</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 风格设置区域 -->
+                <div class="form-group style-group">
+                    <label class="form-label">
+                        <span class="label-icon">🎨</span>
+                        Slide风格设置（选填）
+                    </label>
+
+                    <!-- 风格描述 -->
+                    <div class="style-input-row">
+                        <label class="sub-label">文字描述：</label>
+                        <input type="text" id="styleDescription" class="form-input"
+                            placeholder="例如：清新简约、专业商务、温馨可爱、科技感...">
+                    </div>
+
+                    <!-- 风格参考图上传 -->
+                    <div class="style-input-row">
+                        <label class="sub-label">参考图片：</label>
+                        <div class="style-upload-area" id="styleUploadArea">
+                            <input type="file" id="styleImageInput" accept="image/*" hidden>
+                            <div class="style-upload-placeholder" id="styleUploadPlaceholder">
+                                <span>📎 点击上传风格参考图</span>
+                            </div>
+                            <div class="style-upload-preview" id="styleUploadPreview" style="display: none;">
+                                <img id="stylePreviewImg" src="" alt="风格参考">
+                                <button class="remove-btn small" id="removeStyleBtn">✕</button>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="style-validation-msg" id="styleValidationMsg" style="display: none;">
+                        ⚠️ 请填写风格描述或上传参考图片
+                    </p>
+                </div>
+
+                <!-- 页数选择 -->
+                <div class="form-group">
+                    <label class="form-label">
+                        <span class="label-icon">📊</span>
+                        Slide页面数量
+                    </label>
+                    <div class="slide-count-selector">
+                        <button class="count-btn" data-action="decrease">−</button>
+                        <input type="number" id="slideCount" class="count-input" value="6" min="4" max="20">
+                        <button class="count-btn" data-action="increase">+</button>
+                        <span class="count-hint">（建议偶数，每张图含2页Slide）</span>
+                    </div>
+                </div>
+
+                <!-- 提示词补充 -->
+                <div class="form-group">
+                    <label class="form-label">
+                        <span class="label-icon">💡</span>
+                        提示词补充（选填）
+                    </label>
+                    <textarea id="extraPrompt" class="form-textarea"
+                        placeholder="可选：输入额外的生成指令，例如：&#10;• 使用暖色调配色&#10;• 添加可爱的装饰元素&#10;• 文字要更大更醒目" rows="3"></textarea>
+                </div>
+
+                <!-- 记住当前风格按钮 -->
+                <div class="form-group style-actions">
+                    <button class="save-style-btn" id="saveStyleBtn">
+                        <span>💾</span> 记住当前风格
+                    </button>
+                    <span class="saved-style-hint" id="savedStyleHint" style="display: none;">
+                        ✅ 已保存风格设置
+                    </span>
+                </div>
+
+                <!-- 生成按钮 -->
+                <button class="generate-btn" id="generateBtn">
+                    <span class="btn-icon">✨</span>
+                    <span class="btn-text">开始生成Slide Deck</span>
+                </button>
+
+                <!-- 进度条 -->
+                <div class="progress-container" id="progressContainer" style="display: none;">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                    <p class="progress-text" id="progressText">正在生成...</p>
+                </div>
+            </section>
+
+            <!-- 右侧预览面板 -->
+            <section class="preview-panel">
+                <div class="panel-header">
+                    <h2>🖼️ 生成预览</h2>
+                    <div class="download-buttons" id="downloadButtons" style="display: none;">
+                        <button class="download-btn" id="downloadPdfBtn">
+                            <span>📄</span> 下载PDF
+                        </button>
+                        <button class="download-btn" id="downloadPptBtn">
+                            <span>📊</span> 下载PPT
+                        </button>
+                        <button class="download-btn secondary" id="downloadAllBtn">
+                            <span>📥</span> 下载图片
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 空状态 -->
+                <div class="empty-state" id="emptyState">
+                    <span class="empty-icon">📽️</span>
+                    <h3>等待生成</h3>
+                    <p>填写左侧内容后点击生成按钮<br>您的Slide将在这里展示</p>
+                    <div class="slide-format-info">
+                        <span>📐 3:4比例</span>
+                        <span>📑 每张含2页Slide</span>
+                    </div>
+                </div>
+
+                <!-- Slides展示区 -->
+                <div class="slides-gallery" id="slidesGallery" style="display: none;">
+                    <!-- 动态生成的slides将插入这里 -->
+                </div>
+            </section>
+        </main>
+
+        <!-- 页脚 -->
+        <footer class="footer">
+            <p>Powered by DeepSeek & Gemini AI | 3:4 专业比例 | 双Slide布局</p>
+        </footer>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+
+</html>
