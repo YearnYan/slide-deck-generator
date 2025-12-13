@@ -62,6 +62,8 @@ const elements = {
 };
 
 // ==================== 初始化 ====================
+const CONTENT_LIBRARY_STORAGE_KEY = 'slideDeckContentLibrary';
+
 document.addEventListener('DOMContentLoaded', () => {
     initTeacherUpload();
     initStyleUpload();
@@ -73,6 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initApiSettings();
     loadSavedStyle();
     loadSavedApiKey();
+    loadSavedContentLibrary(); // 加载保存的内容库
 });
 
 // ==================== 老师形象上传 ====================
@@ -242,7 +245,10 @@ async function handleLibraryFile(file) {
         elements.libraryStatus.textContent = `已解析 (${result.charCount}字)`;
         elements.libraryStatus.style.color = '#34d399';
 
-        console.log('内容库已解析，字数:', result.charCount);
+        // 自动保存内容库到 localStorage
+        saveContentLibraryToStorage(result.content, file.name, result.charCount);
+
+        console.log('内容库已解析并保存，字数:', result.charCount);
 
     } catch (error) {
         console.error('解析内容库失败:', error);
@@ -258,6 +264,46 @@ function clearContentLibrary() {
     elements.contentLibraryInput.value = '';
     elements.libraryPlaceholder.style.display = 'flex';
     elements.libraryPreview.style.display = 'none';
+    // 同步清除 localStorage 中的内容库
+    localStorage.removeItem(CONTENT_LIBRARY_STORAGE_KEY);
+    console.log('内容库已清除');
+}
+
+// ==================== 内容库持久化 ====================
+function saveContentLibraryToStorage(content, fileName, charCount) {
+    const data = {
+        content: content,
+        fileName: fileName,
+        charCount: charCount,
+        savedAt: new Date().toISOString()
+    };
+    localStorage.setItem(CONTENT_LIBRARY_STORAGE_KEY, JSON.stringify(data));
+    console.log('内容库已保存到本地存储');
+}
+
+function loadSavedContentLibrary() {
+    const savedData = localStorage.getItem(CONTENT_LIBRARY_STORAGE_KEY);
+    if (!savedData) return;
+
+    try {
+        const data = JSON.parse(savedData);
+        if (data.content && data.fileName) {
+            state.contentLibrary = data.content;
+            state.contentLibraryFileName = data.fileName;
+
+            // 更新UI显示
+            elements.libraryPlaceholder.style.display = 'none';
+            elements.libraryPreview.style.display = 'flex';
+            elements.libraryFileName.textContent = data.fileName;
+            elements.libraryStatus.textContent = `已加载 (${data.charCount}字)`;
+            elements.libraryStatus.style.color = '#34d399';
+
+            console.log('已加载保存的内容库:', data.fileName, data.charCount + '字');
+        }
+    } catch (e) {
+        console.error('加载保存的内容库失败:', e);
+        localStorage.removeItem(CONTENT_LIBRARY_STORAGE_KEY);
+    }
 }
 
 // ==================== 页数选择器 ====================

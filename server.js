@@ -12,8 +12,8 @@ const PORT = process.env.PORT || 8080;
 
 // 中间件配置
 app.use(cors());
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+app.use(express.json({ limit: '2gb' }));
+app.use(express.urlencoded({ extended: true, limit: '2gb' }));
 app.use(express.static('public'));
 
 // 确保上传目录存在
@@ -259,6 +259,25 @@ ${extraPrompt ? `
 ADDITIONAL INSTRUCTIONS:
 ${extraPrompt}` : ''}`;
 
+        // 添加风格和老师信息到prompt
+        if (styleImageBase64) {
+            imagePrompt += `\n\nSTYLE REFERENCE:
+- Match the visual style, colors, and design elements of the reference image exactly
+- Replicate the typography style, decorations, and layout patterns
+- Keep the same aesthetic feeling and mood`;
+        }
+
+        if (teacherImageBase64) {
+            imagePrompt += `\n\nTEACHER CHARACTER:
+- Include the teacher character from the reference image in this slide
+- The teacher's size, position, pose and expression should be FLEXIBLE and DYNAMIC
+- Adjust the teacher's size to be proportional to the content (not too large)
+- Match the teacher's expression and gesture to the slide content
+- Teacher can appear smaller, in different poses, pointing, thinking, explaining, etc.
+- Maintain the teacher's appearance consistency (face, clothing) but vary poses/expressions
+- Position the teacher naturally within the composition`;
+        }
+
         // 准备API请求
         const requestBody = {
             model: 'gemini-3-pro-image-preview',
@@ -278,11 +297,6 @@ ${extraPrompt}` : ''}`;
                 type: 'image_url',
                 image_url: { url: `data:image/jpeg;base64,${base64Data}` }
             });
-
-            imagePrompt += `\n\nSTYLE REFERENCE:
-- Match the visual style, colors, and design elements of the reference image exactly
-- Replicate the typography style, decorations, and layout patterns
-- Keep the same aesthetic feeling and mood`;
         }
 
         // 添加老师形象
@@ -295,15 +309,6 @@ ${extraPrompt}` : ''}`;
                 type: 'image_url',
                 image_url: { url: `data:image/jpeg;base64,${base64Data}` }
             });
-
-            imagePrompt += `\n\nTEACHER CHARACTER:
-- Include the teacher character from the reference image in this slide
-- The teacher's size, position, pose and expression should be FLEXIBLE and DYNAMIC
-- Adjust the teacher's size to be proportional to the content (not too large)
-- Match the teacher's expression and gesture to the slide content
-- Teacher can appear smaller, in different poses, pointing, thinking, explaining, etc.
-- Maintain the teacher's appearance consistency (face, clothing) but vary poses/expressions
-- Position the teacher naturally within the composition`;
         }
 
         requestBody.messages[0].content.push({ type: 'text', text: imagePrompt });
