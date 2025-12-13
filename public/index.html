@@ -34,10 +34,20 @@
                     <button class="modal-close" id="closeApiModal">✕</button>
                 </div>
                 <div class="modal-body">
-                    <p class="modal-hint">输入您的专属AI做图API Key，保存后即可使用</p>
+                    <p class="modal-hint">填写您的AI做图API配置（支持所有OpenAI兼容接口）</p>
+                    <div class="form-group">
+                        <label class="form-label">API URL</label>
+                        <input type="text" id="customApiUrl" class="form-input"
+                            placeholder="例如：https://api.openai.com/v1">
+                    </div>
                     <div class="form-group">
                         <label class="form-label">API Key</label>
-                        <input type="password" id="customApiKey" class="form-input" placeholder="输入您的AI做图API Key...">
+                        <input type="password" id="customApiKey" class="form-input" placeholder="输入您的API Key...">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">模型名称</label>
+                        <input type="text" id="customApiModel" class="form-input"
+                            placeholder="例如：gpt-4o、gemini-2.0-flash-exp">
                     </div>
                     <div class="modal-actions">
                         <button class="modal-btn secondary" id="clearApiKey">清除</button>

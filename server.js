@@ -216,14 +216,19 @@ app.post('/api/generate-combined-slide', async (req, res) => {
             styleDescription,
             extraPrompt,
             customApiKey,
+            customApiUrl,
+            customApiModel,
             pageNumber,
             totalPages
         } = req.body;
 
-        // 使用用户自定义的API Key或默认Key
+        // 使用用户自定义的API配置或默认配置
         const apiKey = customApiKey || OPENAI_CONFIG.apiKey;
+        const baseURL = customApiUrl || OPENAI_CONFIG.baseURL;
+        const modelName = customApiModel || 'gemini-3-pro-image-preview';
+
         const customImageClient = new OpenAI({
-            baseURL: OPENAI_CONFIG.baseURL,
+            baseURL: baseURL,
             apiKey: apiKey
         });
 
@@ -280,7 +285,7 @@ ${extraPrompt}` : ''}`;
 
         // 准备API请求
         const requestBody = {
-            model: 'gemini-3-pro-image-preview',
+            model: modelName,
             messages: [{
                 role: 'user',
                 content: []
@@ -314,14 +319,39 @@ ${extraPrompt}` : ''}`;
         requestBody.messages[0].content.push({ type: 'text', text: imagePrompt });
 
         console.log(`正在生成第${pageNumber}/${totalPages}张合并幻灯片...`);
-        if (customApiKey) console.log('使用用户自定义API Key');
+        console.log(`API: ${baseURL}, 模型: ${modelName}`);
+        if (customApiKey) console.log('使用用户自定义API配置');
 
         const response = await customImageClient.chat.completions.create(requestBody);
-        const imageBase64 = extractImageFromResponse(response);
+        let imageResult = extractImageFromResponse(response);
 
-        if (imageBase64) {
-            res.json({ success: true, imageBase64, pageNumber });
+        // 如果返回的是 URL 对象，需要下载图片并转为 base64
+        if (imageResult && typeof imageResult === 'object' && imageResult.type === 'url') {
+            console.log('正在下载图片:', imageResult.url);
+            const https = require('https');
+            const http = require('http');
+            const imageUrl = imageResult.url;
+            const protocol = imageUrl.startsWith('https') ? https : http;
+
+            imageResult = await new Promise((resolve, reject) => {
+                protocol.get(imageUrl, (resp) => {
+                    const chunks = [];
+                    resp.on('data', (chunk) => chunks.push(chunk));
+                    resp.on('end', () => {
+                        const buffer = Buffer.concat(chunks);
+                        const base64 = buffer.toString('base64');
+                        console.log('图片下载成功，大小:', buffer.length, 'bytes');
+                        resolve(`data:image/jpeg;base64,${base64}`);
+                    });
+                    resp.on('error', reject);
+                }).on('error', reject);
+            });
+        }
+
+        if (imageResult && typeof imageResult === 'string') {
+            res.json({ success: true, imageBase64: imageResult, pageNumber });
         } else {
+            console.log('未能提取到图片，完整响应:', JSON.stringify(response, null, 2).substring(0, 500));
             console.log('API响应:', JSON.stringify(response, null, 2));
             res.status(500).json({ error: '无法从API响应中提取图片' });
         }
@@ -354,6 +384,13 @@ function extractImageFromResponse(response) {
             if (content.startsWith('data:image')) {
                 console.log('找到 data:image 格式图片');
                 return content;
+            }
+
+            // 检查是否包含 markdown 格式的图片链接 ![image](URL)
+            const markdownImageMatch = content.match(/!\[.*?\]\((https?:\/\/[^\s)]+)\)/);
+            if (markdownImageMatch) {
+                console.log('找到 markdown 格式图片链接:', markdownImageMatch[1]);
+                return { type: 'url', url: markdownImageMatch[1] };
             }
 
             // 检查是否是纯 base64

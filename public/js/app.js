@@ -6,7 +6,9 @@ const state = {
     styleImageFile: null,
     contentLibrary: null,
     contentLibraryFileName: null,
-    customApiKey: null, // 用户自定义的AI做图API Key
+    customApiKey: null, // 用户自定义的API Key
+    customApiUrl: null, // 用户自定义的API URL
+    customApiModel: null, // 用户自定义的模型名称
     slides: [],
     generatedImages: [],
     isGenerating: false
@@ -438,6 +440,8 @@ async function generateCombinedSlideImage(slide1, slide2, pageNumber, totalPages
             styleDescription: elements.styleDescription.value.trim(),
             extraPrompt: elements.extraPrompt?.value?.trim() || '',
             customApiKey: state.customApiKey || null,
+            customApiUrl: state.customApiUrl || null,
+            customApiModel: state.customApiModel || null,
             pageNumber,
             totalPages
         })
@@ -748,6 +752,8 @@ function initStyleChangeDetection() {
 
 // ==================== API设置功能 ====================
 const API_KEY_STORAGE = 'slideDeckCustomApiKey';
+const API_URL_STORAGE = 'slideDeckCustomApiUrl';
+const API_MODEL_STORAGE = 'slideDeckCustomApiModel';
 
 function initApiSettings() {
     const settingsBtn = document.getElementById('apiSettingsBtn');
@@ -756,6 +762,8 @@ function initApiSettings() {
     const saveBtn = document.getElementById('saveApiKey');
     const clearBtn = document.getElementById('clearApiKey');
     const apiKeyInput = document.getElementById('customApiKey');
+    const apiUrlInput = document.getElementById('customApiUrl');
+    const apiModelInput = document.getElementById('customApiModel');
     const apiStatus = document.getElementById('apiStatus');
 
     if (!settingsBtn || !modal) return;
@@ -763,9 +771,12 @@ function initApiSettings() {
     // 打开模态框
     settingsBtn.addEventListener('click', () => {
         modal.style.display = 'flex';
-        if (state.customApiKey) {
-            apiKeyInput.value = state.customApiKey;
-            apiStatus.textContent = '✅ 已配置自定义API Key';
+        if (state.customApiUrl) apiUrlInput.value = state.customApiUrl;
+        if (state.customApiKey) apiKeyInput.value = state.customApiKey;
+        if (state.customApiModel) apiModelInput.value = state.customApiModel;
+
+        if (state.customApiKey || state.customApiUrl || state.customApiModel) {
+            apiStatus.textContent = '✅ 已配置自定义API';
             apiStatus.style.color = '#34d399';
         }
     });
@@ -782,19 +793,31 @@ function initApiSettings() {
         }
     });
 
-    // 保存API Key
+    // 保存API配置
     saveBtn.addEventListener('click', () => {
+        const apiUrl = apiUrlInput.value.trim();
         const apiKey = apiKeyInput.value.trim();
+        const apiModel = apiModelInput.value.trim();
+
         if (!apiKey) {
-            apiStatus.textContent = '❌ 请输入API Key';
+            apiStatus.textContent = '❌ 请至少填写API Key';
             apiStatus.style.color = '#ef4444';
             return;
         }
 
+        state.customApiUrl = apiUrl || null;
         state.customApiKey = apiKey;
+        state.customApiModel = apiModel || null;
+
+        if (apiUrl) localStorage.setItem(API_URL_STORAGE, apiUrl);
+        else localStorage.removeItem(API_URL_STORAGE);
+
         localStorage.setItem(API_KEY_STORAGE, apiKey);
 
-        apiStatus.textContent = '✅ API Key已保存';
+        if (apiModel) localStorage.setItem(API_MODEL_STORAGE, apiModel);
+        else localStorage.removeItem(API_MODEL_STORAGE);
+
+        apiStatus.textContent = '✅ API配置已保存';
         apiStatus.style.color = '#34d399';
 
         setTimeout(() => {
@@ -802,20 +825,36 @@ function initApiSettings() {
         }, 1000);
     });
 
-    // 清除API Key
+    // 清除API配置
     clearBtn.addEventListener('click', () => {
+        state.customApiUrl = null;
         state.customApiKey = null;
+        state.customApiModel = null;
+        localStorage.removeItem(API_URL_STORAGE);
         localStorage.removeItem(API_KEY_STORAGE);
+        localStorage.removeItem(API_MODEL_STORAGE);
+        apiUrlInput.value = '';
         apiKeyInput.value = '';
+        apiModelInput.value = '';
         apiStatus.textContent = '已清除，将使用默认API';
         apiStatus.style.color = '#f59e0b';
     });
 }
 
 function loadSavedApiKey() {
+    const savedUrl = localStorage.getItem(API_URL_STORAGE);
     const savedKey = localStorage.getItem(API_KEY_STORAGE);
+    const savedModel = localStorage.getItem(API_MODEL_STORAGE);
+    if (savedUrl) {
+        state.customApiUrl = savedUrl;
+        console.log('已加载保存的API URL:', savedUrl);
+    }
     if (savedKey) {
         state.customApiKey = savedKey;
         console.log('已加载保存的API Key');
+    }
+    if (savedModel) {
+        state.customApiModel = savedModel;
+        console.log('已加载保存的模型名称:', savedModel);
     }
 }
